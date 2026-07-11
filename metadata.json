@@ -1,0 +1,6 @@
+{
+  "name": "Academic Scheduler & Study Assistant",
+  "description": "An interactive study planner and learning dashboard that supports file uploads, scheduling, AI tutoring, and n8n + Telegram integration configurations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

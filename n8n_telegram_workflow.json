@@ -1,0 +1,395 @@
+{
+  "name": "StudyHub Telegram Bot Integration & Scheduler",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "telegram-trigger",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1,
+      "position": [
+        100,
+        300
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "telegram-bot-credentials-id"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const text = ($json.message?.text || \"\").toLowerCase().trim();\nlet type = \"schedule\";\n\nif ([\"hi\", \"hello\", \"hey\", \"/start\", \"/help\", \"start\", \"help\", \"menu\", \"hola\"].includes(text) || (text.startsWith(\"/\") && !text.startsWith(\"/tasks\"))) {\n  type = \"help\";\n} else if (text === \"/tasks\" || text === \"tasks\") {\n  type = \"tasks\";\n}\n\nreturn { type, text: $json.message?.text, chatId: $json.message?.chat?.id, firstName: $json.message?.from?.first_name || \"Student\" };"
+      },
+      "id": "router-code",
+      "name": "Router Code",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        300,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "dataType": "string",
+        "value1": "={{ $json.type }}",
+        "rules": {
+          "rules": [
+            {
+              "value2": "help"
+            },
+            {
+              "value2": "tasks"
+            },
+            {
+              "value2": "schedule"
+            }
+          ]
+        }
+      },
+      "id": "switch-node",
+      "name": "Switch",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 1,
+      "position": [
+        500,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Router Code').item.json.chatId }}",
+        "text": "=📚 *Smart Academic Assistant* 📚\n\nWelcome back, {{ $('Router Code').item.json.firstName }}! I am your personal study and routine planner.\n\nHere are the commands you can use to stay organized:\n\n1. ✍️ **Schedule Study Tasks (Natural Language)**\nJust type what you need to study and I will use Gemini AI to suggest a structured routine and sync it to Google Sheets and your website dashboard!\n*Try typing things like:*\n• \"Schedule 4 hours of Calculus revision on Tuesday\"\n• \"Physics lab report due on Friday with 3h effort\"\n• \"CS midterm preparation\"\n\n2. 📋 **List Upcoming Tasks**\n• Type `/tasks` to retrieve the current list of scheduled tasks synced on your student timetable.\n\n3. ℹ️ **View Help**\n• Type `/help` or `hi` to see this command guide at any time.\n\nWhat would you like to plan today?"
+      },
+      "id": "telegram-help-reply",
+      "name": "Telegram Help Reply",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        720,
+        150
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "telegram-bot-credentials-id"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://ais-dev-7zrgbyyxwwpriw5q3mxu3a-328644976321.asia-southeast1.run.app/api/study/tasks",
+        "options": {}
+      },
+      "id": "http-get-tasks",
+      "name": "HTTP GET App Tasks",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const tasks = Array.isArray($input.all()) ? $input.all().map(item => item.json) : [];\nlet reply = \"📋 *Your Synced Academic Tasks* 📋\\n\\n\";\n\nif (tasks.length === 0 || (tasks.length === 1 && Object.keys(tasks[0]).length === 0)) {\n  reply += \"No upcoming tasks found on your dashboard! Type a schedule request to add one.\";\n} else {\n  const activeTasks = tasks.filter(t => !t.completed);\n  if (activeTasks.length === 0) {\n    reply += \"All tasks are completed! Great job! 🎉\";\n  } else {\n    activeTasks.forEach((t, i) => {\n      reply += `${i + 1}. *${t.moduleName}* (${t.taskType})\\n   ⏱️ Effort: ${t.estimatedHours}h | 📅 Due: ${t.deadline}\\n\\n`;\n    });\n  }\n}\n\nreturn { text: reply };"
+      },
+      "id": "format-tasks-list",
+      "name": "Format Tasks List",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        920,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Router Code').item.json.chatId }}",
+        "text": "={{ $json.text }}"
+      },
+      "id": "telegram-tasks-reply",
+      "name": "Telegram Tasks Reply",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        300
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "telegram-bot-credentials-id"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "sendHeaders": true,
+        "headersUi": {
+          "values": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_OPENROUTER_API_KEY"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"deepseek/deepseek-chat\",\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"Parse the following student request and output ONLY a valid JSON object with keys moduleName, taskType (assignment, project, revision, exam_prep, lab), deadline (YYYY-MM-DD), and estimatedHours (number). Do not wrap in markdown or any other text.\\n\\nRequest: {{ $('Router Code').item.json.text }}\"\n    }\n  ]\n}",
+        "options": {}
+      },
+      "id": "openrouter-api-call",
+      "name": "OpenRouter API Call",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        720,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rawText = $json.choices[0].message.content.trim();\nconst cleanText = rawText.replace(/^```json\\s*/i, '').replace(/\\s*```$/, '');\nreturn JSON.parse(cleanText);"
+      },
+      "id": "parse-openrouter-response",
+      "name": "Parse OpenRouter Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        920,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID_HERE",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Study Tasks",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Timestamp": "={{ new Date().toISOString() }}",
+            "Module Name": "={{ $json.moduleName }}",
+            "Task Type": "={{ $json.taskType }}",
+            "Deadline": "={{ $json.deadline }}",
+            "Estimated Hours": "={{ $json.estimatedHours }}",
+            "Priority": "={{ $json.estimatedHours > 8 ? 'High' : 'Medium' }}"
+          }
+        }
+      },
+      "id": "google-sheets-write",
+      "name": "Google Sheets Node",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        1120,
+        500
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "google-sheets-oauth-id"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://ais-dev-7zrgbyyxwwpriw5q3mxu3a-328644976321.asia-southeast1.run.app/api/study/webhook",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"moduleName\": \"{{ $('Parse OpenRouter Response').item.json.moduleName }}\",\n  \"taskType\": \"{{ $('Parse OpenRouter Response').item.json.taskType }}\",\n  \"deadline\": \"{{ $('Parse OpenRouter Response').item.json.deadline }}\",\n  \"estimatedHours\": {{ $('Parse OpenRouter Response').item.json.estimatedHours }},\n  \"notes\": \"Synced automatically from Telegram!\"\n}",
+        "options": {}
+      },
+      "id": "sync-to-web-dashboard",
+      "name": "Sync to Web Dashboard",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1320,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const task = $json.task || {};\nconst entries = task.timetableEntries || [];\nlet blocksStr = \"\";\nif (entries.length > 0) {\n  blocksStr = \"\\n\\n📅 *ALLOCATED STUDY BLOCKS:*\\n\" + entries.map(e => `• *${e.day}* ${e.startTime} - ${e.endTime} (${e.hours}h)`).join(\"\\n\");\n}\n\nconst text = `✅ *Study Routine Scheduled!* 🎉\\n\\n` +\n  `📚 *Module:* ${task.moduleName || \"N/A\"}\\n` +\n  `✏️ *Type:* ${task.taskType || \"N/A\"}\\n` +\n  `📅 *Deadline:* ${task.deadline || \"N/A\"}\\n` +\n  `⏱️ *Effort:* ${task.estimatedHours || 0} Hours` +\n  blocksStr +\n  `\\n\\nYour study plan has been updated in real-time on your Google Sheet and website timetable! 🚀`;\n\nreturn { text };"
+      },
+      "id": "format-success-reply",
+      "name": "Format Success Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1520,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Router Code').item.json.chatId }}",
+        "text": "={{ $json.text }}"
+      },
+      "id": "telegram-bot-schedule-reply",
+      "name": "Telegram Bot Schedule Reply",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        1720,
+        500
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "telegram-bot-credentials-id"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Router Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Router Code": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Telegram Help Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HTTP GET App Tasks",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "OpenRouter API Call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP GET App Tasks": {
+      "main": [
+        [
+          {
+            "node": "Format Tasks List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Tasks List": {
+      "main": [
+        [
+          {
+            "node": "Telegram Tasks Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter API Call": {
+      "main": [
+        [
+          {
+            "node": "Parse OpenRouter Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse OpenRouter Response": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets Node",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets Node": {
+      "main": [
+        [
+          {
+            "node": "Sync to Web Dashboard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sync to Web Dashboard": {
+      "main": [
+        [
+          {
+            "node": "Format Success Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Success Reply": {
+      "main": [
+        [
+          {
+            "node": "Telegram Bot Schedule Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

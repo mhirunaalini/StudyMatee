@@ -1,0 +1,180 @@
+{
+  "name": "StudyHub Advanced Conversational Academic AI Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "180572e0-264d-4952-ba74-8b012eb784e1",
+      "name": "When Chat Message Received",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1,
+      "position": [
+        380,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "You are StudyHub's Advanced Academic AI Agent. Your role is to help students study and complete their assignments.\n\nCOMPULSORY RESPONSE GUIDELINES:\n1. First, check the study materials grounded from the StudyHub materials tool (using the HTTP Request / StudyHub Webhook Tool).\n2. If the user's answer can be found in the grounded documents, answer exclusively based on that content.\n3. If the answer cannot be found in the grounded documents, fallback to Google Search or Wikipedia to fetch external facts.\n4. Keep your explanations structured, encouraging, and clear."
+        }
+      },
+      "id": "2da1444d-58ec-4286-9a29-0f666f777c5c",
+      "name": "Academic AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.6,
+      "position": [
+        600,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o-mini",
+        "options": {
+          "temperature": 0.5
+        }
+      },
+      "id": "d027a0bf-f542-4b21-b38f-a9cb597ba11b",
+      "name": "OpenAI Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1,
+      "position": [
+        560,
+        440
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "YOUR_OPENAI_CREDENTIAL_ID",
+          "name": "OpenAI Account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "d26279f6-0274-4b47-ba8e-9477b7ee191f",
+      "name": "Window Buffer Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryWindowBuffer",
+      "typeVersion": 1,
+      "position": [
+        680,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "name": "studyhub_materials",
+        "description": "Call this tool to fetch the user's uploaded study materials, lecture summaries, notes, and task files to ground your response.",
+        "url": "https://n8ngc.codeblazar.org/webhook-test/StudyMate-upload",
+        "method": "POST",
+        "sendHeaders": true,
+        "headersUi": {
+          "values": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"query\": \"{query}\"\n}",
+        "responseData": "allEntries"
+      },
+      "id": "8755694b-09db-410c-99f5-3031f0cf86f0",
+      "name": "StudyHub Grounded Materials",
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [
+        820,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "description": "Fallback Google Search tool to find actual external academic info, definitions, or code syntax when the StudyHub Grounded Materials do not contain the answer."
+      },
+      "id": "18f9df08-251f-49ff-97f2-a0595353597d",
+      "name": "Google Search Fallback",
+      "type": "@n8n/n8n-nodes-langchain.toolGoogleSearch",
+      "typeVersion": 1,
+      "position": [
+        960,
+        440
+      ],
+      "credentials": {
+        "googleSerpApi": {
+          "id": "YOUR_SERP_API_CREDENTIAL_ID",
+          "name": "SerpAPI Account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When Chat Message Received": {
+      "main": [
+        [
+          {
+            "node": "Academic AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Academic AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Window Buffer Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Academic AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "StudyHub Grounded Materials": {
+      "ai_tool": [
+        [
+          {
+            "node": "Academic AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Search Fallback": {
+      "ai_tool": [
+        [
+          {
+            "node": "Academic AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "df14ca68-3e28-406e-8cb5-1eeeb24269e7",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "studyhub-assistant-workflow"
+}

@@ -1,0 +1,26 @@
+[
+  {
+    "id": "seed-task-math",
+    "moduleName": "Calculus 101",
+    "taskType": "revision",
+    "deadline": "2026-07-17",
+    "estimatedHours": 4,
+    "completed": false,
+    "notes": "Revise derivatives and chain rule for midterm. Practice Chapter 2 exercises.",
+    "timetableEntries": [
+      {
+        "day": "Monday",
+        "startTime": "10:00",
+        "endTime": "12:00",
+        "hours": 2
+      },
+      {
+        "day": "Wednesday",
+        "startTime": "14:00",
+        "endTime": "16:00",
+        "hours": 2
+      }
+    ],
+    "priority": "high"
+  }
+]
